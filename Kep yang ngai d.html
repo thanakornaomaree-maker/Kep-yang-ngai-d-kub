@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#173b57">
+<title>Smart Packing 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#172533;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}header{background:#173b57;color:#fff;padding:20px 16px}header h1{font-size:21px;margin:0 0 5px}header p{margin:0;font-size:13px}main{max-width:850px;margin:auto;padding:12px}.card{background:#fff;border:1px solid #d9e2eb;border-radius:14px;padding:14px;margin-bottom:12px}h2{font-size:17px;margin:0 0 12px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}label{display:block;color:#607080;font-size:12px;margin-bottom:5px}input{width:100%;min-width:0;padding:10px 7px;border:1px solid #cbd6e0;border-radius:9px;font-size:16px}.item{display:grid;grid-template-columns:1.05fr .9fr repeat(3,.7fr) .5fr 28px;gap:5px;align-items:end;padding:9px 0;border-bottom:1px solid #edf1f5}.item input,.item select{font-size:13px;padding:9px 4px;min-width:0;width:100%;border:1px solid #cbd6e0;border-radius:9px;background:#fff}button{border:0;border-radius:10px;padding:12px;font-size:14px;font-weight:650;cursor:pointer}.primary{background:#2878b8;color:#fff;width:100%;margin-top:12px}.secondary{background:#eaf2f8;color:#173b57;width:100%}.del{background:#fff0f0;color:#a22;padding:8px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hint{font-size:12px;color:#607080;line-height:1.5}.error{color:#a22;font-size:13px;margin-top:8px}#results{display:none}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.stat{background:#f1f6fa;border-radius:10px;padding:10px 4px;text-align:center}.stat b{display:block;color:#173b57;font-size:18px}.stat span{font-size:11px;color:#607080}canvas{width:100%;height:auto;border:1px solid #d9e2eb;border-radius:10px}.method{border:1px solid #d9e2eb;border-radius:9px;padding:10px;margin-top:8px}.method b{display:block;color:#173b57}.method small{color:#607080}@media(max-width:560px){main{padding:9px}.card{padding:11px}.item{grid-template-columns:1fr .9fr repeat(3,.65fr) .48fr 25px;gap:3px}.item label{font-size:9px}.item input,.item select{font-size:10px;padding:8px 2px}.del{padding:8px 3px}}
+</style>
+</head>
+<body>
+<header><h1>Smart Packing 3D</h1><p>ระบบคำนวณและจำลองการจัดวางสิ่งของ</p></header>
+<main>
+<div class="card">
+<h2>1. ขนาดพื้นที่</h2>
+<div class="grid">
+<div><label>ความกว้าง</label><input id="boxW" type="number" min=".01" step="any" value="30"></div>
+<div><label>ความยาว</label><input id="boxL" type="number" min=".01" step="any" value="20"></div>
+<div><label>ความสูง</label><input id="boxH" type="number" min=".01" step="any" value="20"></div>
+</div><p class="hint">ใช้หน่วยเดียวกันทุกช่อง</p>
+</div>
+<div class="card">
+<h2>2. รายการสิ่งของ</h2>
+<div id="itemList"></div>
+<div class="actions">
+<button class="secondary" type="button" onclick="addItem()">＋ เพิ่มสิ่งของ</button>
+<button class="secondary" type="button" onclick="loadExample()">ใส่ชุดตัวอย่าง</button>
+</div>
+<p class="hint">กำหนดชื่อ รูปทรง กว้าง ยาว สูง และจำนวน ระบบจะทดลองจัดวางตามกรอบครอบของแต่ละชิ้น</p>
+<button class="primary" type="button" onclick="calculatePacking()">คำนวณและสร้างแบบจำลอง</button>
+<div id="error" class="error"></div>
+</div>
+<div class="card" id="results">
+<h2>3. ผลการคำนวณ</h2>
+<div class="stats"><div class="stat"><b id="nPlaced">0</b><span>ชิ้นที่จัดวางได้</span></div><div class="stat"><b id="efficiency">0%</b><span>ประสิทธิภาพปริมาตร</span></div><div class="stat"><b id="leftover">0</b><span>ปริมาตรที่เหลือ</span></div></div>
+<p id="resultSummary" class="hint"></p>
+<h2>มุมมองด้านบน</h2><canvas id="top" width="900" height="560"></canvas>
+<h2 style="margin-top:14px">มุมมองด้านหน้า</h2><canvas id="front" width="900" height="420"></canvas>
+<div id="methodResults"></div>
+<p class="hint">หมายเหตุ: ระบบใช้กรอบสี่เหลี่ยมครอบในการตรวจการชนของทุกรูปทรง จึงเป็นการจัดวางแบบเผื่อพื้นที่สำหรับรูปทรงโค้งและปลายแหลม ไม่ใช่การคำนวณการสอดประสานของผิวจริง ผลลัพธ์เป็นคำตอบจากวิธีทดลอง 3 แบบ ไม่รับประกันค่าสูงสุดทางคณิตศาสตร์</p>
+</div>
+</main>
+<script>
+var palette=['#69a9df','#6fc5a5','#f2bd62','#b29ae0','#e58f9b','#7bc7d1','#b3c66c'];
+function addItem(name,w,l,h,q,shape){
+ var d=document.createElement('div');d.className='item';
+ d.innerHTML='<div><label>ชื่อ</label><input class="nm" type="text"></div>'+
+ '<div><label>รูปทรง</label><select class="shape">'+
+ '<option value="box">สี่เหลี่ยม</option><option value="cylinder">ทรงกระบอก</option>'+
+ '<option value="sphere">ทรงกลม</option><option value="cone">ทรงกรวย</option>'+
+ '<option value="prism">ปริซึมสามเหลี่ยม</option><option value="pyramid">พีระมิด</option></select></div>'+
+ '<div><label>กว้าง</label><input class="w" type="number" min=".01" step="any"></div>'+
+ '<div><label>ยาว</label><input class="l" type="number" min=".01" step="any"></div>'+
+ '<div><label>สูง</label><input class="h" type="number" min=".01" step="any"></div>'+
+ '<div><label>จำนวน</label><input class="q" type="number" min="0" step="1"></div>'+
+ '<button class="del" type="button" onclick="this.parentNode.remove()">×</button>';
+ d.querySelector('.nm').value=name||'สิ่งของใหม่';
+ d.querySelector('.w').value=(w===undefined?4:w);
+ d.querySelector('.l').value=(l===undefined?4:l);
+ d.querySelector('.h').value=(h===undefined?4:h);
+ d.querySelector('.q').value=(q===undefined?1:q);
+ d.querySelector('.shape').value=shape||'box';
+ document.getElementById('itemList').appendChild(d);
+}
+function loadExample(){document.getElementById('itemList').innerHTML='';addItem('สี่เหลี่ยม 4x4x4',4,4,4,10,'box');addItem('ทรงกระบอก',6,6,8,3,'cylinder');addItem('ทรงกลม',5,5,5,3,'sphere');addItem('ทรงกรวย',6,6,8,2,'cone');addItem('ปริซึมสามเหลี่ยม',6,8,5,2,'prism');addItem('พีระมิด',6,6,7,2,'pyramid')}
+function rotations(t){var a=[[t.w,t.l,t.h],[t.w,t.h,t.l],[t.l,t.w,t.h],[t.l,t.h,t.w],[t.h,t.w,t.l],[t.h,t.l,t.w]],o=[];a.forEach(v=>{if(!o.some(u=>u.join(',')===v.join(',')))o.push(v)});return o}
+function itemVolume(t){
+ var r=Math.min(t.w,t.l)/2, d=Math.min(t.w,t.l,t.h);
+ if(t.shape==='cylinder')return Math.PI*r*r*t.h;
+ if(t.shape==='sphere')return Math.PI*d*d*d/6;
+ if(t.shape==='cone')return Math.PI*r*r*t.h/3;
+ if(t.shape==='prism')return t.w*t.l*t.h/2;
+ if(t.shape==='pyramid')return t.w*t.l*t.h/3;
+ return t.w*t.l*t.h;
+}
+function hit(a,b){return a.x<b.x+b.w-1e-8&&a.x+a.w>b.x+1e-8&&a.y<b.y+b.l-1e-8&&a.y+a.l>b.y+1e-8&&a.z<b.z+b.h-1e-8&&a.z+a.h>b.z+1e-8}
+function tryPack(W,L,H,items,mode){
+ var sorted=items.slice();sorted.sort((a,b)=>mode===0?itemVolume(b)-itemVolume(a):mode===1?Math.max(b.w,b.l,b.h)-Math.max(a.w,a.l,a.h):Math.min(b.w,b.l,b.h)-Math.min(a.w,a.l,a.h));
+ var placed=[];
+ sorted.forEach(function(t){
+  var xs=[0],ys=[0],zs=[0];placed.forEach(p=>{xs.push(p.x+p.w);ys.push(p.y+p.l);zs.push(p.z+p.h)});
+  var best=null;
+  xs.forEach(x=>ys.forEach(y=>zs.forEach(z=>{
+   rotations(t).forEach(v=>{var w=v[0],l=v[1],h=v[2];if(x+w>W+1e-8||y+l>L+1e-8||z+h>H+1e-8)return;
+    var c={x:x,y:y,z:z,w:w,l:l,h:h,name:t.name,type:t.type,color:t.color,shape:t.shape,volume:itemVolume(t)};if(placed.some(p=>hit(p,c)))return;
+    var score=z*1e9+y*1e6+x*1e3;if(best===null||score<best.score)best={...c,score:score};
+   });
+  })));
+  if(best)placed.push(best);
+ });return placed;
+}
+function draw(id,parts,A,B,view){
+ var c=document.getElementById(id),ctx=c.getContext('2d'),pad=25;
+ var s=Math.min((c.width-pad*2)/A,(c.height-pad*2)/B),ox=(c.width-A*s)/2,oy=(c.height-B*s)/2;
+ ctx.clearRect(0,0,c.width,c.height);ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);
+ ctx.strokeStyle='#263746';ctx.lineWidth=3;ctx.strokeRect(ox,oy,A*s,B*s);
+ parts.forEach(function(p){
+  var x=ox+p.x*s,y=oy+(view==='top'?p.y:p.z)*s,w=p.w*s,h=(view==='top'?p.l:p.h)*s;
+  ctx.fillStyle=p.color;ctx.globalAlpha=.8;
+  if(p.shape==='cylinder'||p.shape==='sphere'){
+   ctx.beginPath();ctx.ellipse(x+w/2,y+h/2,w/2,h/2,0,0,Math.PI*2);ctx.fill();
+  }else if(p.shape==='cone'||p.shape==='prism'||p.shape==='pyramid'){
+   ctx.beginPath();
+   if(p.shape==='pyramid'&&view==='top'){
+    ctx.moveTo(x+w/2,y);ctx.lineTo(x+w,y+h/2);ctx.lineTo(x+w/2,y+h);ctx.lineTo(x,y+h/2);
+   }else{
+    ctx.moveTo(x+w/2,y);ctx.lineTo(x+w,y+h);ctx.lineTo(x,y+h);
+   }
+   ctx.closePath();ctx.fill();
+  }else{ctx.fillRect(x,y,w,h);}
+  ctx.globalAlpha=1;ctx.strokeStyle='#263746';ctx.lineWidth=1.5;
+  if(p.shape==='cylinder'||p.shape==='sphere'){
+   ctx.beginPath();ctx.ellipse(x+w/2,y+h/2,w/2,h/2,0,0,Math.PI*2);ctx.stroke();
+  }else if(p.shape==='cone'||p.shape==='prism'||p.shape==='pyramid'){
+   ctx.beginPath();
+   if(p.shape==='pyramid'&&view==='top'){
+    ctx.moveTo(x+w/2,y);ctx.lineTo(x+w,y+h/2);ctx.lineTo(x+w/2,y+h);ctx.lineTo(x,y+h/2);
+   }else{
+    ctx.moveTo(x+w/2,y);ctx.lineTo(x+w,y+h);ctx.lineTo(x,y+h);
+   }
+   ctx.closePath();ctx.stroke();
+  }else{ctx.strokeRect(x,y,w,h);}
+ });
+}
+function calculatePacking(){
+ var err=document.getElementById('error');err.textContent='';
+ var W=Number(document.getElementById('boxW').value),L=Number(document.getElementById('boxL').value),H=Number(document.getElementById('boxH').value);
+ if(!(W>0&&L>0&&H>0)){err.textContent='กรุณากรอกขนาดพื้นที่ทั้ง 3 ด้านให้มากกว่า 0';return}
+ var rows=[...document.querySelectorAll('#itemList .item')];if(!rows.length){err.textContent='กรุณากด “เพิ่มสิ่งของ” ก่อน';return}
+ var types=rows.map((d,i)=>({name:d.querySelector('.nm').value||('สิ่งของ '+(i+1)),w:Number(d.querySelector('.w').value),l:Number(d.querySelector('.l').value),h:Number(d.querySelector('.h').value),q:Number(d.querySelector('.q').value),shape:d.querySelector('.shape').value,type:i,color:palette[i%palette.length]}));
+ if(types.some(t=>!(t.w>0&&t.l>0&&t.h>0)||!Number.isInteger(t.q)||t.q<0)){err.textContent='กรุณาตรวจสอบขนาดและจำนวนสิ่งของ';return}
+ var items=[];types.forEach(t=>{for(var k=0;k<t.q;k++)items.push(t)});if(!items.length){err.textContent='จำนวนสิ่งของต้องมากกว่า 0';return}if(items.length>250){err.textContent='จำกัด 250 ชิ้นต่อการคำนวณ';return}
+ var results=[tryPack(W,L,H,items,0),tryPack(W,L,H,items,1),tryPack(W,L,H,items,2)];
+ results.sort((a,b)=>b.reduce((s,p)=>s+p.volume,0)-a.reduce((s,p)=>s+p.volume,0));
+ var best=results[0],used=best.reduce((s,p)=>s+p.volume,0),total=W*L*H;
+ document.getElementById('nPlaced').textContent=best.length;document.getElementById('efficiency').textContent=(used/total*100).toFixed(2)+'%';document.getElementById('leftover').textContent=(total-used).toFixed(2);
+ document.getElementById('resultSummary').textContent='ปริมาตรทั้งหมด '+total+' • ใช้ไป '+used.toFixed(2)+' • กำหนดสิ่งของ '+items.length+' ชิ้น';
+ draw('top',best,W,L,'top');draw('front',best,W,H,'front');
+ var labels=['วิธีเรียงตามปริมาตรจากมากไปน้อย','วิธีเรียงตามด้านที่ยาวที่สุดก่อน','วิธีเรียงตามด้านที่สั้นที่สุดก่อน'];
+ var desc=['วางกล่องที่มีปริมาตรมากก่อน แล้วจึงเติมชิ้นเล็ก','พิจารณาสิ่งของที่มีด้านยาวที่สุดก่อน','พิจารณาสิ่งของที่มีด้านสั้นที่สุดก่อน'];
+ document.getElementById('methodResults').innerHTML='<h2 style="margin-top:15px">วิธีการจัดวางที่ทดลอง</h2>'+results.map((p,i)=>'<div class="method"><b>'+labels[i]+'</b><small>'+desc[i]+'<br>วางได้ '+p.length+' ชิ้น</small></div>').join('');
+ document.getElementById('results').style.display='block';document.getElementById('results').scrollIntoView({behavior:'smooth'});
+}
+loadExample();
+</script>
+</body></html>
